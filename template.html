@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>$title</title>
+<meta name="description" content="$subtitle">
+<meta property="og:title" content="$title">
+<meta property="og:description" content="$year년 실질성장률 추정 $real%">
+<style>
+:root{--bg:#fff;--soft:#eef4f3;--ink:#13211f;--mut:#52625f;--line:#d9e2e0;--a:#008a7a;--b:#c2571a;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#12201f;--soft:#1b2c2a;--ink:#eaf2f0;--mut:#a3b5b1;--line:#2f4340;--a:#1f9e90;--b:#d9722e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
+.wrap{max-width:840px;margin:0 auto;padding:0 20px}
+header{padding:28px 0 22px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{font-size:26px;margin:0;letter-spacing:-.02em}
+.sub,.top p{color:var(--mut);font-size:14px;margin:2px 0}
+.demo{background:var(--b);color:#fff;padding:10px 14px;border-radius:6px;font-weight:700;margin:16px 0 0}
+.lead{background:var(--soft)}
+.lead .wrap{display:grid;grid-template-columns:1.15fr 1fr;gap:36px;padding-top:30px;padding-bottom:30px}
+.lead h2,.lead p{margin:0}
+.lead h2{font-size:16px;font-weight:600}
+.big{font-size:84px;line-height:1.1;font-weight:800;letter-spacing:-.05em}
+.big small{font-size:34px;letter-spacing:0}
+.mid{font-size:44px;line-height:1.2;font-weight:800;letter-spacing:-.03em}
+.mid small{font-size:20px;letter-spacing:0}
+.side>div+div{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+nav{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);z-index:2}
+nav .wrap{display:flex;gap:22px;overflow-x:auto;white-space:nowrap}
+nav a{color:var(--mut);text-decoration:none;padding:12px 0;font-size:15px}
+nav a:hover{color:var(--ink)}
+section{padding:40px 0 8px;scroll-margin-top:40px}
+section h2{font-size:23px;margin:0 0 2px;letter-spacing:-.02em}
+h3{font-size:16px;margin:22px 0 2px}
+svg{display:block;width:100%;height:auto;margin-top:8px}
+.grid{stroke:var(--line);stroke-width:1}.zero{stroke:var(--mut);stroke-width:1}
+.ax{fill:var(--mut);font-size:12px}.val{fill:var(--ink);font-size:13px;font-weight:700}
+.ln{fill:none;stroke-width:2;stroke-linejoin:round}.est{stroke-dasharray:4 4}
+.ln.a{stroke:var(--a)}.ln.b{stroke:var(--b)}.dot.a{fill:var(--a)}.dot.b{fill:var(--b)}
+.dot{stroke:var(--bg);stroke-width:2}
+.band{opacity:.18}.band.a{fill:var(--a)}.band.b{fill:var(--b)}
+.bar.a{fill:var(--a)}.bar.hatch{fill:url(#hatch);stroke:var(--a);stroke-width:1.2}
+.err{stroke:var(--ink);stroke-width:1.5;fill:none}
+.hit{fill:transparent}.hit:hover{fill:var(--mut);fill-opacity:.12}
+.key{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin-top:8px}
+.key i{display:inline-block;width:14px;height:10px;margin-right:6px;border-radius:2px;background:var(--a)}
+.key .kb{background:var(--b)}.key .kh{background:repeating-linear-gradient(135deg,var(--a) 0 2px,transparent 2px 5px);border:1px solid var(--a)}
+.cr{display:grid;grid-template-columns:110px 1fr 56px;gap:12px;align-items:center;padding:5px 0;font-size:15px}
+.cr i{position:relative;height:16px;background:linear-gradient(var(--mut),var(--mut)) 50%/1px 100% no-repeat}
+.cr b{position:absolute;top:1px;bottom:1px;border-radius:2px}.pos{background:var(--a)}.neg{background:var(--b)}
+.cr em{font-style:normal;text-align:right;font-weight:700}
+.months{display:grid;grid-template-columns:1fr 1fr;gap:6px 28px}figure{margin:0;min-width:0}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}
+th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:600}
+th:first-child,td:first-child{text-align:left;white-space:nowrap}
+details{margin-top:12px}summary{cursor:pointer;color:var(--mut);font-size:14px}
+#hist details td:last-child,#hist details th:last-child{text-align:left}
+.eq{background:var(--soft);padding:12px 14px;border-radius:6px;font-size:15px}
+.empty{background:var(--soft);padding:18px;border-radius:6px}
+footer{border-top:1px solid var(--line);margin-top:44px;padding:22px 0 50px;color:var(--mut);font-size:14px}footer p{margin:4px 0}footer a{color:inherit}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);padding:7px 10px;border-radius:6px;font-size:13px;line-height:1.45;white-space:pre-line;max-width:240px;display:none}
+@media (max-width:640px){.lead .wrap{grid-template-columns:1fr;gap:20px}.months{grid-template-columns:1fr}.big{font-size:72px}.scroll{overflow-x:auto}.scroll>svg{min-width:600px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.4" height="6" style="fill:var(--a)"/></pattern></defs></svg>
+<header class="wrap"><div class="top"><h1>$title</h1><p>$date</p></div><p class="sub">$subtitle</p>$demo</header>
+<div class="lead"><div class="wrap">
+<div><h2>$year년 실질성장률 추정</h2><p class="big">$real<small>%</small></p><p>오차범위 $real_rng</p><p class="sub">$prev년 $prev_real% &nbsp; $move</p></div>
+<div class="side"><div><h2>$year년 명목성장률 추정</h2><p class="mid">$nom<small>%</small></p><p class="sub">오차범위 $nom_rng, $prev년 $prev_nom%</p></div>
+<div><h2>$tq 전기비</h2><p class="mid">$qoq<small>%</small></p><p class="sub">±$qband%p, 연율 $saar%. 직전 발표 $last_q $last_v%</p></div></div>
+</div></div>
+<nav><div class="wrap"><a href="#q">분기</a><a href="#hist">추정 변화</a><a href="#long">장기 흐름</a><a href="#month">월별 지표</a><a href="#acc">정확도</a><a href="#how">방법</a></div></nav>
+<main class="wrap">
+<section id="q"><h2>분기 성장률</h2><p class="sub">실질 GDP 전기비(계절조정, %)</p><div class="key"><span><i></i>한국은행 발표</span><span><i class="kh"></i>추정, 세로선은 오차범위</span></div><div class="scroll">$c_quarter</div>
+<h3>$tq 추정치를 만든 지표</h3><p class="sub">%p, 모두 더하면 $qoq%. 3개월 중 $known개월은 모든 지표의 실적이 나왔습니다.</p>$contrib</section>
+<section id="hist"><h2>추정치는 어떻게 움직였나</h2><p class="sub">$year년 연간 성장률. 변화를 보기 쉽게 세로축을 확대했습니다.</p><div class="scroll">$c_hist</div></section>
+<section id="long"><h2>실질과 명목, 긴 흐름</h2><p class="sub">전년동기비(%). 점선은 추정, 음영은 오차범위</p><div class="key"><span><i></i>실질 GDP</span><span><i class="kb"></i>명목 GDP</span></div><div class="scroll">$c_long</div></section>
+<section id="month"><h2>월별 지표</h2><p class="sub">전월비(계절조정, %). 빗금은 아직 발표되지 않아 채운 값이며, 지표마다 세로 눈금이 다릅니다.</p><div class="months">$c_month</div></section>
+<section id="acc"><h2>얼마나 믿을 수 있나</h2>$accuracy</section>
+<section id="how"><h2>계산 방법</h2>$method</section>
+</main>
+<footer class="wrap"><p>한국은행이나 정부의 공식 전망이 아닙니다.</p><p>자료: <a href="https://ecos.bok.or.kr/">한국은행 경제통계시스템(ECOS)</a>. 산업활동 지표의 원자료는 국가데이터처(옛 통계청)</p><p>페이지 구성은 <a href="https://lloydknam.github.io/korea-gdpnow/">Korea GDP Now</a>를 참고했습니다.</p>$author</footer>
+<div id="tip" role="status"></div>
+<script>
+document.querySelectorAll('.scroll').forEach(e=>e.scrollLeft=e.scrollWidth);
+(()=>{const t=document.getElementById('tip');
+const show=e=>{const h=e.target.closest&&e.target.closest('.hit');if(!h){t.style.display='none';return}
+t.textContent=h.dataset.t;t.style.display='block';const r=t.getBoundingClientRect();
+t.style.left=Math.max(6,Math.min(e.clientX+12,innerWidth-r.width-6))+'px';t.style.top=Math.max(6,e.clientY-r.height-12)+'px'};
+addEventListener('pointermove',show);addEventListener('pointerdown',show);addEventListener('scroll',()=>t.style.display='none',{passive:true})})();
+</script>
+</body></html>
