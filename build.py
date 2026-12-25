@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 
 import config as C
+import extras as X
 import fetch_data
 import model
 from charts import Plot, signed
@@ -25,10 +26,16 @@ FIELDS = ["date", "target", "qoq", "band", "year", "real", "nom", "news"]
 
 
 # ---------- 기록 ----------
+def load_state():
+    return json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
+
+
 def news_since(raw, first):
     now = {k: str(s.index[-1]) for k, s in raw.items() if k in C.LABEL}
-    old = json.loads(STATE.read_text()) if STATE.exists() else {}
-    new = [C.LABEL[k] for k in now if old.get(k) != now[k]]
+    now.update({"flash": f'{raw["flash"][-1]["month"]}/{raw["flash"][-1]["days"]}'} if raw.get("flash") else {})
+    old = load_state()
+    old = old.get("last", old)               # 예전 형식도 읽는다
+    new = [C.LABEL.get(k, "관세청 수출 속보") for k in now if old.get(k) != now[k]]
     return now, ("첫 추정" if first else " · ".join(new) or "새 발표 없음")
 
 
@@ -49,8 +56,13 @@ def update_history(r, raw):
         w = csv.DictWriter(f, FIELDS)
         w.writeheader()
         w.writerows(rows)
-    STATE.write_text(json.dumps(state, ensure_ascii=False, indent=1))
-    return rows
+    old = load_state()
+    prev = old.get("prev")
+    if old.get("date") and old["date"] != today:
+        prev = {k: old[k] for k in ("date", "target", "contrib")}
+    st = dict(date=today, target=str(r["target"]), last=state, contrib=r["contrib"], prev=prev)
+    STATE.write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
+    return rows, st
 
 
 # ---------- 표기 ----------
@@ -95,7 +107,7 @@ def chart_long(r):
     y = y[y.index <= max(r["target"], pd.Period(f'{r["year"]}Q4', "Q"))]
     est = [i for i, q in enumerate(y.index) if q >= r["target"]]
     p = Plot(760, 300, min(y.min().min(), 0), y.max().max() * 1.05, len(y), "실질·명목 GDP 전년동기비", pad=(14, 62, 28, 40))
-    tips = []
+    tips, lab = [], []
     for k, (col, cls) in enumerate([("real", "a"), ("nom", "b")]):
         v = y[col].tolist()
         s = est[0]
@@ -110,7 +122,8 @@ def chart_long(r):
         p.line(list(enumerate(v))[:s], cls)
         p.line(list(enumerate(v))[max(s - 1, 0):], cls + " est")
         p.dot(len(v) - 1, v[-1], cls)
-        p.text(len(v) - 1, v[-1], ("실질 " if k == 0 else "명목 ") + f"{v[-1]:.1f}", dy=4, dx=9, anchor="start")
+        lab.append((len(v) - 1, v[-1], ("실질 " if k == 0 else "명목 ") + f"{v[-1]:.1f}"))
+    p.ends(lab)
     for i, q in enumerate(y.index):
         if q.quarter == 1:
             p.xlab(i, str(q.year))
@@ -162,16 +175,70 @@ def chart_monthly(r):
     for k in C.REAL_X:
         s = (r["monthly"][k].pct_change() * 100).dropna()
         s = s[: r["target"].asfreq("M", "end")].iloc[-15:]
+        fl = {f["month"] for f in r["flash"]} if k == "expv" else set()
         m = max(abs(s).max(), .5) * 1.08
         p = Plot(370, 170, -m, m, len(s), C.LABEL[k], pad=(10, 6, 24, 36), grid=4)
         for i, (mth, v) in enumerate(s.items()):
             p.bar(i, v, "a hatch" if mth > r["last"][k] else "a", 14)
             if mth.month in (1, 4, 7, 10):
                 p.xlab(i, f"'{mth.year % 100:02d}.{mth.month}" if mth.month == 1 else f"{mth.month}월")
-        p.hits([f'{q.year}년 {q.month}월 {"추정" if q > r["last"][k] else "실적"}\n전월비 {v:+.1f}%' for q, v in s.items()])
+        p.hits([f'{q.year}년 {q.month}월 {"관세청 속보 반영" if q in fl else "추정" if q > r["last"][k] else "실적"}\n전월비 {v:+.1f}%' for q, v in s.items()])
         l = r["last"][k]
-        out += f'<figure><h3>{C.LABEL[k]}</h3><p class="sub">실적 {l.year}년 {l.month}월까지</p>{p.svg()}</figure>'
+        ex = f', {max(fl).month}월은 속보 반영' if fl else ""
+        out += f'<figure><h3>{C.LABEL[k]}</h3><p class="sub">실적 {l.year}년 {l.month}월까지{ex}</p>{p.svg()}</figure>'
     return out
+
+
+def chart_gni(r):
+    g = r["gni"]
+    h = g["hist"].iloc[-11:]
+    lab = [int(y) for y in h.index] + [r["year"]]
+    val = list(h) + [g["est"]]
+    p = Plot(760, 230, 0, (g["est"] + g["band"]) * 1.08, len(val), "1인당 국민소득, 달러", pad=(22, 12, 28, 52), grid=4)
+    tips = []
+    for i, (y, v) in enumerate(zip(lab, val)):
+        e = i == len(val) - 1
+        p.bar(i, v, "a hatch" if e else "a", 38)
+        if i in (0, len(val) - 2) or e:
+            p.text(i, v, f"{v:,.0f}", dy=-8)
+        p.xlab(i, str(y))
+        tips.append(f'{y}년 {"추정" if e else "발표"}\n{v:,.0f}달러' + (f'\n범위 ±{g["band"]:,.0f}달러' if e else ""))
+    p.hits(tips)
+    since = "" if g["base"] == r["year"] - 1 else f'{g["base"]}년 이후 누적으로 '
+    txt = (f'{since}명목성장이 {signed(g["nom"])}%, 환율이 {signed(g["fx"])}%, 인구 변화가 {signed(-g["pop"], 2)}% 영향을 줍니다. '
+           f'평균 환율은 {g["base"]}년 {g["fx_0"]:,.0f}원, {r["year"]}년 {g["fx_y"]:,.0f}원으로 계산했습니다.')
+    return p.svg() + f"<p>{txt}</p>"
+
+
+def scen_table(r):
+    b = r["scens"][0]
+    o = ""
+    for i, s in enumerate(r["scens"]):
+        d = lambda k: "" if i == 0 else f'<small>{signed(s[k] - b[k], 2)}</small>'
+        dg = "" if i == 0 else f'<small>{s["gni"] - b["gni"]:+,.0f}</small>'.replace("-", "−")
+        o += (f'<tr{" class=base" if i == 0 else ""}><td>{escape(s["name"])}</td><td>{signed(s["qoq"], 2)}</td>'
+              f'<td>{s["real"]:.2f}{d("real")}</td><td>{s["nom"]:.2f}{d("nom")}</td><td>{s["gni"]:,.0f}{dg}</td></tr>')
+    q = f'{r["target"].quarter}분기'
+    return (f'<div class="tw"><table class="scen"><tr><th>가정</th><th>{q} 전기비 %</th><th>연간 실질 %</th><th>연간 명목 %</th>'
+            f'<th>1인당 소득, 달러</th></tr>{o}</table></div>')
+
+
+def flash_note(r):
+    if not r["flash"]:
+        return '<p class="sub">이번 추정에는 관세청 수출 속보가 들어 있지 않습니다.</p>'
+    f = r["flash"][-1]
+    per = f'{f["month"].month}월' + ("" if f["days"] > 20 else f' 1~{f["days"]}일')
+    return (f'<p>관세청 {per} 속보를 반영했습니다. 하루 평균 수출액 증가율 {signed(f["daily"])}%에서 가격 상승분 {signed(f["price"])}%를 덜어내 '
+            f'{f["month"].month}월 물량을 전년비 {signed(f["vol"])}%로 보았고, 이 때문에 추정치가 <b>{signed(r["flash_effect"], 2)}%p</b> 달라졌습니다.</p>')
+
+
+def alerts(r):
+    if not r["late"]:
+        return ""
+    t = ", ".join(f'{C.LABEL[k]} {p.year}년 ' + (f"{p.quarter}분기" if k.startswith("gdp") else f"{p.month}월")
+                  for k, p in r["late"])
+    return ('<div class="wrap"><p class="warn"><b>자료 지연</b> 통상 발표 시기가 지났지만 아직 들어오지 않은 자료가 있습니다: '
+            f"{t}. 이 부분은 추정으로 채웠습니다.</p></div>")
 
 
 def accuracy(r, hist):
@@ -199,6 +266,11 @@ def accuracy(r, hist):
 
 def method(r):
     f = lambda c: " ".join([f'{c["const"]:.2f}'] + [f'{"+" if v >= 0 else "−"} {abs(v):.2f}×{C.LABEL[k]}' for k, v in c.items() if k != "const"])
+    bt = r["backtest"]
+    how = ("반도체와 나머지로 나눠 최근 3개월 추세를 달마다 70%로 줄이며 연장합니다" if bt["split"]
+           else "총지수의 최근 흐름(AR(2))으로 연장합니다")
+    px = (f"수출물가는 {how}. 과거 디플레이터 추정 오차를 비교하면 나눴을 때 {bt['d_split']:.2f}%p, "
+          f"나누지 않았을 때 {bt['d_all']:.2f}%p이며, 실행할 때마다 오차가 작은 쪽을 씁니다.")
     return f"""
 <h3>실질성장률</h3><p class="eq">전기비 = {f(r["coef_r"])}</p>
 <p>각 지표의 분기 증가율로 GDP 전기비를 설명하는 회귀식입니다. 표본 {r["sample"][0]}~{r["sample"][1]}, 2020년 제외, R² {r["r2r"]:.2f}. 실행할 때마다 다시 추정합니다.</p>
@@ -206,12 +278,16 @@ def method(r):
 <p>실질 추정치에 GDP 디플레이터 추정치를 곱해 구합니다. R² {r["r2d"]:.2f}.</p>
 <h3>아직 발표되지 않은 달</h3>
 <p>지표별 최근 흐름(AR(2))으로 채웁니다. 원화 수출입물가는 달러 가격에 실제 환율을 곱하고, 오지 않은 달의 환율은 최근 5영업일 평균으로 둡니다.</p>
+<p>{px}</p>
+<h3>1인당 국민소득</h3><p>마지막 발표치에 명목 GDP 성장률, 인구, 연평균 환율 변화를 곱합니다. 국민소득이 GDP와 같은 속도로 는다고 가정했고, 범위에는 앞으로의 환율 변동이 들어 있지 않습니다.</p>
+<h3>시나리오</h3><p>한 가지 가정만 바꾸고 나머지는 모형 추정을 유지한 단순 계산입니다. 전망이 아닙니다.</p>
+<h3>관세청 수출 속보</h3><p>하루 평균 수출액 증가율을 수출물가(달러) 상승률로 나눠 물량으로 바꿉니다. 10일치는 50%, 20일치는 80%, 월간은 100% 반영하고 나머지는 직전 달 흐름으로 둡니다. 과거 속보로 따로 검증한 비중은 아니며, 오차범위에도 속보 효과를 반영하지 않았습니다.</p>
 <h3>수출물량</h3><p>원계열이라 조업일수와 계절 영향을 자체적으로 걷어냈습니다. 한국은행 공식 계절조정 자료가 아닙니다.</p>
 <h3>연간 성장률</h3><p>계절조정 분기 수준을 이어 붙여 계산합니다. 한국은행 연간 공식치(원계열)와 0.1%p 안팎 다를 수 있습니다.</p>
 <h3>오차범위</h3><p>과거 추정 오차(전체와 최근 3년 중 큰 값)에 {model.BAND_SCALE}를 곱했습니다. 확률이 보장된 신뢰구간이 아닙니다.</p>"""
 
 
-def render(r, hist, demo):
+def render(r, hist, demo, raw, state):
     lo = lambda v, b: f"{round(v - b, 1) + 0:.1f} ~ {round(v + b, 1) + 0:.1f}%".replace("-", "−")
     mv = ""
     same = [h for h in hist if h["year"] == str(r["year"])]
@@ -228,12 +304,21 @@ def render(r, hist, demo):
         real_rng=lo(r["annual_real"], r["band_real"]), nom_rng=lo(r["annual_nom"], r["band_nom"]),
         prev_real=f'{r["prev_real"]:.1f}'.replace("-", "−"), prev_nom=f'{r["prev_nom"]:.1f}'.replace("-", "−"), move=mv,
         tq=qk(r["target"]), qoq=signed(r["qoq"], 2), qband=f'{r["qband"]:.2f}', saar=signed(model.saar(r["qoq"])),
+        gni=f'{r["gni"]["est"]:,.0f}', gni_rng=f'{r["gni"]["est"] - r["gni"]["band"]:,.0f} ~ {r["gni"]["est"] + r["gni"]["band"]:,.0f}달러',
+        gni_prev=f'{r["gni"]["base"]}년 {r["gni"]["hist"].iloc[-1]:,.0f}달러', c_gni=chart_gni(r), scen=scen_table(r),
+        why=X.why(state, r, C.LABEL), flash=flash_note(r), cal=X.calendar(t), gnireal=X.gni_real(raw, r),
+        expend=X.expend(raw), income=X.income(raw, r), ca=X.current_account(raw), semi=X.semi(raw, r), items=X.items(raw),
+        alerts=alerts(r), iso=str(t), tqs=f'{r["target"].quarter}분기',
         known=r["known"], last_q=qk(r["y_real"].index[-1]), last_v=signed(r["y_real"].iloc[-1]),
         c_quarter=chart_quarter(r), contrib=contrib_rows(r), c_hist=chart_history(hist, r), c_long=chart_long(r),
         c_month=chart_monthly(r), accuracy=accuracy(r, hist), method=method(r))
 
 
 # ---------- 가상 자료 ----------
+def growth_round(s):
+    return (s.pct_change() * 100).dropna().round(1)
+
+
 def demo_raw(today):
     rng = np.random.default_rng(7)
     M = pd.period_range("2005-01", pd.Period(today, "M") - 1, freq="M")
@@ -243,6 +328,7 @@ def demo_raw(today):
     trend = walk(.003, .02)
     d["expv"] = trend * np.exp(sea[M.month - 1])
     d["cpi"], d["px_usd"], d["pm_usd"] = walk(.0018, .002), walk(.001, .015), walk(.001, .018)
+    d["px_semi"] = d["px_usd"] * walk(.0005, .02) / 100
     d["fx_m"] = walk(.0003, .015) * 11
     d["px_krw"], d["pm_krw"] = d["px_usd"] * d["fx_m"] / 1100, d["pm_usd"] * d["fx_m"] / 1100
     Q = lambda s: model.q_growth(s)
@@ -255,6 +341,23 @@ def demo_raw(today):
     d["gdp_nom"] = d["gdp_real"] * .8 * (1 + f / 100).cumprod()
     for k in ["ip", "svc", "con", "pub"]:
         d[k] = d[k].iloc[:-1]
+    ys = range(2005, today.year)
+    d["gni_pc"] = pd.Series(np.linspace(19000, 37000, len(ys)), list(ys))
+    d["pop"] = pd.Series(51.7e6, list(range(2005, today.year + 1)))
+    d["semi_vol"] = walk(.004, .03)
+    d["gni_real"] = d["gdp_real"] * walk(0, .004, d["gdp_real"].index) / 100
+    qi = d["gdp_real"].index
+    for k in ["e_pc", "e_gc", "e_ci", "e_fi", "e_ip", "e_nx"]:
+        d[k] = pd.Series(rng.normal(.1, .3, len(qi)).round(1), qi)
+    d["e_gdp"] = growth_round(d["gdp_real"])
+    d["i_y"] = d["gdp_nom"]
+    d["i_w"], d["i_s"], d["i_t"] = d["gdp_nom"] * .48, d["gdp_nom"] * .43, d["gdp_nom"] * .09
+    d["ls"] = pd.Series(np.linspace(61, 67, today.year - 2005), list(range(2005, today.year)))
+    for k, v in [("ca_kr", 20000), ("ca_cn", 90000), ("ca_de", 60000), ("ca_jp", 45000)]:
+        d[k] = pd.Series(v * (1 + rng.normal(0, .2, len(qi))), qi)
+    d["ca_m"] = pd.Series(7000 + rng.normal(0, 2000, len(M)), M)
+    d["flash"] = [dict(month=str(M[-1] + 1), days=20, amount=400.0, yoy=5.0, daily=8.0,
+                       items=[["반도체", 12000.0, 12.0], ["승용차", 5000.0, -3.0], ["석유제품", 3000.0, 1.5]])]
     days = pd.bdate_range(pd.Timestamp(today) - pd.Timedelta(days=90), today)
     d["fx_d"] = pd.Series(d["fx_m"].iloc[-1], days)
     hist, v, w = [], 2.0, 4.0
@@ -270,6 +373,8 @@ def main():
     if demo:
         raw, hist = demo_raw(today)
         r = model.run(raw, today)
+        state = dict(prev=dict(date=str(today - dt.timedelta(days=2)), target=str(r["target"]),
+                               contrib={k: v * .9 for k, v in r["contrib"].items()}))
         hist.append(dict(hist[-1], date=str(today), real=str(r["annual_real"]), nom=str(r["annual_nom"])))
         for h in hist[:-1]:  # 그림이 이어지도록 평행이동
             h["real"] = str(float(h["real"]) - 2 + r["annual_real"])
@@ -277,11 +382,16 @@ def main():
     else:
         raw = fetch_data.fetch_all()
         r = model.run(raw, today)
-        hist = update_history(r, raw)
+        hist, state = update_history(r, raw)
     out = ROOT / ("demo" if demo else "site") / "index.html"
     out.parent.mkdir(exist_ok=True)
-    out.write_text(render(r, hist, demo), encoding="utf-8")
+    out.write_text(render(r, hist, demo, raw, state), encoding="utf-8")
     print(f'{r["target"]} 전기비 {r["qoq"]:+.2f}% (±{r["qband"]:.2f}) · {r["year"]}년 실질 {r["annual_real"]:.2f}% 명목 {r["annual_nom"]:.2f}%')
+    b = r["backtest"]
+    print(f'1인당 국민소득 {r["gni"]["est"]:,.0f}달러 · 디플레이터 오차: 반도체 분리 {b["d_split"]:.2f}, 총지수 {b["d_all"]:.2f}')
+    print("관세청 속보", r["flash"], f'효과 {r["flash_effect"]:+.2f}%p')
+    for k, p in r["late"]:
+        print(f"::warning::자료 지연 {C.LABEL[k]} {p}")
     print("실질 계수", {k: round(v, 3) for k, v in r["coef_r"].items()}, "R2", round(r["r2r"], 2))
     print("백테스트", {k: round(v["real"], 2) for k, v in r["backtest"]["table"].items()}, "AR(1)", round(r["backtest"]["ar1"], 2))
 

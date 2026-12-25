@@ -8,7 +8,8 @@ import urllib.request
 
 import pandas as pd
 
-from config import FX_DAILY, SERIES, START
+import flash
+from config import FX_DAILY, OPTIONAL, SERIES, START
 
 BASE = "https://ecos.bok.or.kr/api/StatisticSearch"
 KST = dt.timezone(dt.timedelta(hours=9))
@@ -48,6 +49,8 @@ def _to_series(rows, cycle):
         t = r["TIME"]
         if cycle == "D":
             k = pd.Timestamp(t)
+        elif cycle == "A":
+            k = int(t)
         elif cycle == "Q":
             k = pd.Period(t, "Q")
         else:
@@ -63,12 +66,22 @@ def fetch_all():
     if not key:
         raise SystemExit("ECOS_API_KEY가 없습니다. 저장소 Settings → Secrets에 등록하세요.")
     t = today_kst()
-    ends = {"M": f"{t:%Y%m}", "Q": f"{t.year}Q{(t.month - 1) // 3 + 1}"}
-    starts = {"M": START + "01", "Q": START + "Q1"}
+    ends = {"A": str(t.year), "M": f"{t:%Y%m}", "Q": f"{t.year}Q{(t.month - 1) // 3 + 1}"}
+    starts = {"A": START, "M": START + "01", "Q": START + "Q1"}
     out = {}
     for name, (table, cyc, item) in SERIES.items():
         out[name] = _to_series(_call(key, table, cyc, starts[cyc], ends[cyc], item), cyc)
         time.sleep(0.2)
+    for name, (table, cyc, item) in OPTIONAL.items():
+        try:
+            out[name] = _to_series(_call(key, table, cyc, starts[cyc], ends[cyc], item), cyc)
+        except EcosError as e:
+            print(f"::warning::보조 자료 {name}: {e}")
+        time.sleep(0.2)
+    out["flash"], warn = flash.collect(t)
+    if warn:
+        print(f"::warning::{warn}")
+    out["flash_warn"] = warn
     table, cyc, item = FX_DAILY
     s = f"{t - dt.timedelta(days=100):%Y%m%d}"
     out["fx_d"] = _to_series(_call(key, table, cyc, s, f"{t:%Y%m%d}", item), cyc)

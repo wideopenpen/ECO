@@ -18,6 +18,8 @@ header{padding:28px 0 22px}
 h1{font-size:26px;margin:0;letter-spacing:-.02em}
 .sub,.top p{color:var(--mut);font-size:14px;margin:2px 0}
 .demo{background:var(--b);color:#fff;padding:10px 14px;border-radius:6px;font-weight:700;margin:16px 0 0}
+.warn{border-left:4px solid var(--b);background:var(--soft);padding:10px 14px;margin:0 0 16px;font-size:15px}
+.tot td{font-weight:700}.cal td,.cal th{text-align:left}.scen small{display:block;color:var(--mut);font-size:12px}.scen .base td{font-weight:700}.scen td:first-child{white-space:normal;min-width:150px}
 .lead{background:var(--soft)}
 .lead .wrap{display:grid;grid-template-columns:1.15fr 1fr;gap:36px;padding-top:30px;padding-bottom:30px}
 .lead h2,.lead p{margin:0}
@@ -40,13 +42,14 @@ svg{display:block;width:100%;height:auto;margin-top:8px}
 .ln{fill:none;stroke-width:2;stroke-linejoin:round}.est{stroke-dasharray:4 4}
 .ln.a{stroke:var(--a)}.ln.b{stroke:var(--b)}.dot.a{fill:var(--a)}.dot.b{fill:var(--b)}
 .dot{stroke:var(--bg);stroke-width:2}
+.ln.n{stroke:var(--mut)}.dot.n,.bar.n{fill:var(--mut)}.bar.b{fill:var(--b)}
 .band{opacity:.18}.band.a{fill:var(--a)}.band.b{fill:var(--b)}
 .bar.a{fill:var(--a)}.bar.hatch{fill:url(#hatch);stroke:var(--a);stroke-width:1.2}
 .err{stroke:var(--ink);stroke-width:1.5;fill:none}
 .hit{fill:transparent}.hit:hover{fill:var(--mut);fill-opacity:.12}
 .key{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin-top:8px}
 .key i{display:inline-block;width:14px;height:10px;margin-right:6px;border-radius:2px;background:var(--a)}
-.key .kb{background:var(--b)}.key .kh{background:repeating-linear-gradient(135deg,var(--a) 0 2px,transparent 2px 5px);border:1px solid var(--a)}
+.key .kb{background:var(--b)}.key .kn{background:var(--mut)}.key .kh{background:repeating-linear-gradient(135deg,var(--a) 0 2px,transparent 2px 5px);border:1px solid var(--a)}
 .cr{display:grid;grid-template-columns:110px 1fr 56px;gap:12px;align-items:center;padding:5px 0;font-size:15px}
 .cr i{position:relative;height:16px;background:linear-gradient(var(--mut),var(--mut)) 50%/1px 100% no-repeat}
 .cr b{position:absolute;top:1px;bottom:1px;border-radius:2px}.pos{background:var(--a)}.neg{background:var(--b)}
@@ -67,24 +70,38 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding:22px 0 50px;colo
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.4" height="6" style="fill:var(--a)"/></pattern></defs></svg>
 <header class="wrap"><div class="top"><h1>$title</h1><p>$date</p></div><p class="sub">$subtitle</p>$demo</header>
+$alerts<div class="wrap"><p class="warn" id="stale" data-d="$iso" hidden></p></div>
 <div class="lead"><div class="wrap">
 <div><h2>$year년 실질성장률 추정</h2><p class="big">$real<small>%</small></p><p>오차범위 $real_rng</p><p class="sub">$prev년 $prev_real% &nbsp; $move</p></div>
 <div class="side"><div><h2>$year년 명목성장률 추정</h2><p class="mid">$nom<small>%</small></p><p class="sub">오차범위 $nom_rng, $prev년 $prev_nom%</p></div>
-<div><h2>$tq 전기비</h2><p class="mid">$qoq<small>%</small></p><p class="sub">±$qband%p, 연율 $saar%. 직전 발표 $last_q $last_v%</p></div></div>
+<div><h2>$tq 전기비</h2><p class="mid">$qoq<small>%</small></p><p class="sub">±$qband%p, 연율 $saar%. 직전 발표 $last_q $last_v%</p></div>
+<div><h2>$year년 1인당 국민소득 추정</h2><p class="mid">$gni<small>달러</small></p><p class="sub">범위 $gni_rng, $gni_prev</p></div></div>
 </div></div>
-<nav><div class="wrap"><a href="#q">분기</a><a href="#hist">추정 변화</a><a href="#long">장기 흐름</a><a href="#month">월별 지표</a><a href="#acc">정확도</a><a href="#how">방법</a></div></nav>
+<nav><div class="wrap"><a href="#q">분기</a><a href="#scen">시나리오</a><a href="#hist">추정 변화</a><a href="#cal">일정</a><a href="#long">장기 흐름</a><a href="#month">월별 지표</a><a href="#semi">반도체</a><a href="#items">품목별 수출</a><a href="#gni">국민소득</a><a href="#ca">경상수지</a><a href="#income">분배</a><a href="#expend">지출</a><a href="#acc">정확도</a><a href="#how">방법</a></div></nav>
 <main class="wrap">
 <section id="q"><h2>분기 성장률</h2><p class="sub">실질 GDP 전기비(계절조정, %)</p><div class="key"><span><i></i>한국은행 발표</span><span><i class="kh"></i>추정, 세로선은 오차범위</span></div><div class="scroll">$c_quarter</div>
-<h3>$tq 추정치를 만든 지표</h3><p class="sub">%p, 모두 더하면 $qoq%. 3개월 중 $known개월은 모든 지표의 실적이 나왔습니다.</p>$contrib</section>
+<h3>$tq 추정치를 만든 지표</h3><p class="sub">%p, 모두 더하면 $qoq%. 3개월 중 $known개월은 모든 지표의 실적이 나왔습니다.</p>$contrib$flash
+<h3>이번에 왜 움직였나</h3>$why</section>
+<section id="scen"><h2>만약에</h2><p class="sub">$tqs 상황이 달라지면 $year년 숫자는 얼마나 바뀌나. 작은 글씨는 모형 추정과의 차이</p>$scen</section>
 <section id="hist"><h2>추정치는 어떻게 움직였나</h2><p class="sub">$year년 연간 성장률. 변화를 보기 쉽게 세로축을 확대했습니다.</p><div class="scroll">$c_hist</div></section>
+<section id="cal"><h2>다음에 나올 자료</h2>$cal</section>
 <section id="long"><h2>실질과 명목, 긴 흐름</h2><p class="sub">전년동기비(%). 점선은 추정, 음영은 오차범위</p><div class="key"><span><i></i>실질 GDP</span><span><i class="kb"></i>명목 GDP</span></div><div class="scroll">$c_long</div></section>
 <section id="month"><h2>월별 지표</h2><p class="sub">전월비(계절조정, %). 빗금은 아직 발표되지 않아 채운 값이며, 지표마다 세로 눈금이 다릅니다.</p><div class="months">$c_month</div></section>
+<section id="semi"><h2>반도체, 많이 팔았나 비싸게 팔았나</h2><p class="sub">반도체 수출의 전년동월비(%). 단가는 달러 기준</p>$semi</section>
+<section id="items"><h2>무엇을 팔았나</h2>$items</section>
+<section id="gni"><h2>1인당 국민소득</h2><p class="sub">명목 국민총소득(GNI), 달러. 빗금은 추정</p><div class="scroll">$c_gni</div>
+<h3>생산과 구매력: 실질 GDP와 실질 GNI</h3><p class="sub">전년동기비(%). 점선은 추정</p>$gnireal</section>
+<section id="ca"><h2>경상수지, 주요국과 비교</h2><p class="sub">분기, 억달러</p>$ca</section>
+<section id="income"><h2>늘어난 소득은 누구에게 갔나</h2><p class="sub">명목 GDP 전년동기비에 대한 기여도(%p). 막대 위 숫자는 명목 GDP 증가율</p>$income</section>
+<section id="expend"><h2>어디에 써서 성장했나</h2>$expend</section>
 <section id="acc"><h2>얼마나 믿을 수 있나</h2>$accuracy</section>
 <section id="how"><h2>계산 방법</h2>$method</section>
 </main>
-<footer class="wrap"><p>한국은행이나 정부의 공식 전망이 아닙니다.</p><p>자료: <a href="https://ecos.bok.or.kr/">한국은행 경제통계시스템(ECOS)</a>. 산업활동 지표의 원자료는 국가데이터처(옛 통계청)</p><p>페이지 구성은 <a href="https://lloydknam.github.io/korea-gdpnow/">Korea GDP Now</a>를 참고했습니다.</p>$author</footer>
+<footer class="wrap"><p>한국은행이나 정부의 공식 전망이 아닙니다.</p><p>자료: <a href="https://ecos.bok.or.kr/">한국은행 경제통계시스템(ECOS)</a>. 수출 속보는 <a href="https://www.korea.kr/briefing/pressReleaseList.do">관세청 보도자료(정책브리핑)</a>. 산업활동 지표의 원자료는 국가데이터처(옛 통계청)</p><p>페이지 구성은 <a href="https://lloydknam.github.io/korea-gdpnow/">Korea GDP Now</a>를 참고했습니다.</p>$author</footer>
 <div id="tip" role="status"></div>
 <script>
+{const s=document.getElementById('stale'),n=Math.floor((Date.now()-new Date(s.dataset.d+'T00:00+09:00'))/864e5);
+if(n>=5){s.hidden=false;s.textContent=n+'일째 갱신되지 않았습니다. 자동 실행이 멈췄을 수 있으니 날짜를 확인하고 읽어 주세요.'}}
 document.querySelectorAll('.scroll').forEach(e=>e.scrollLeft=e.scrollWidth);
 (()=>{const t=document.getElementById('tip');
 const show=e=>{const h=e.target.closest&&e.target.closest('.hit');if(!h){t.style.display='none';return}

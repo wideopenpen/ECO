@@ -69,6 +69,21 @@ class Plot:
         self.o.append(f'<path class="bar {cls}" d="M{x:.1f},{y0:.1f}V{y1 + s * r:.1f}Q{x:.1f},{y1:.1f} {x + r:.1f},{y1:.1f}'
                       f'H{x + w - r:.1f}Q{x + w:.1f},{y1:.1f} {x + w:.1f},{y1 + s * r:.1f}V{y0:.1f}Z"/>')
 
+    def stack(self, i, parts, width):
+        """(값, 색) 목록을 양수는 위로, 음수는 아래로 쌓는다."""
+        w = min(width, self.slot * .7)
+        x, up, dn = self.x(i) - w / 2, 0.0, 0.0
+        for v, cls in parts:
+            a = up if v >= 0 else dn
+            b = a + v
+            y0, y1 = sorted((self.y(a), self.y(b)))
+            h = max(y1 - y0 - 1.5, .5)      # 조각 사이에 틈을 둔다
+            self.o.append(f'<rect class="bar {cls}" x="{x:.1f}" y="{y0:.1f}" width="{w:.1f}" height="{h:.1f}"/>')
+            if v >= 0:
+                up = b
+            else:
+                dn = b
+
     def err(self, i, a, b):
         x = self.x(i)
         ya, yb = self.y(a), self.y(b)
@@ -76,6 +91,15 @@ class Plot:
 
     def text(self, i, v, s, dy=-8, anchor="middle", cls="val", dx=0):
         self.o.append(f'<text class="{cls}" x="{self.x(i) + dx:.1f}" y="{self.y(v) + dy:.1f}" text-anchor="{anchor}">{escape(s)}</text>')
+
+    def ends(self, items):
+        """줄 끝 이름표를 겹치지 않게 간격을 두고 쓴다. items: (칸, 값, 글)"""
+        last = None
+        for i, v, s in sorted(items, key=lambda e: -e[1]):
+            y = self.y(v)
+            yy = y if last is None else max(y, last + 16)
+            self.text(i, v, s, dy=4 + yy - y, dx=9, anchor="start")
+            last = yy
 
     def hits(self, tips):
         """칸마다 투명한 감지 영역 → 마우스·터치·키보드로 값 확인"""
