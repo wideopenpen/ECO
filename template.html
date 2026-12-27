@@ -69,7 +69,7 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding:22px 0 50px;colo
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.4" height="6" style="fill:var(--a)"/></pattern></defs></svg>
-<header class="wrap"><div class="top"><h1>$title</h1><p>$date</p></div><p class="sub">$subtitle</p>$demo</header>
+<header class="wrap"><div class="top"><h1>$title</h1><p>$date</p></div><p class="sub">$subtitle · <a href="implications.html" style="color:inherit">사회적 의미와 함의</a></p>$demo</header>
 $alerts<div class="wrap"><p class="warn" id="stale" data-d="$iso" hidden></p></div>
 <div class="lead"><div class="wrap">
 <div><h2>$year년 실질성장률 추정</h2><p class="big">$real<small>%</small></p><p>오차범위 $real_rng</p><p class="sub">$prev년 $prev_real% &nbsp; $move</p></div>
@@ -96,6 +96,7 @@ $alerts<div class="wrap"><p class="warn" id="stale" data-d="$iso" hidden></p></d
 <section id="expend"><h2>어디에 써서 성장했나</h2>$expend</section>
 <section id="acc"><h2>얼마나 믿을 수 있나</h2>$accuracy</section>
 <section id="how"><h2>계산 방법</h2>$method</section>
+<section id="mean"><h2>이 숫자가 사회에 뜻하는 것</h2><p>늘어난 소득이 누구에게 갔는지, 성장이 왜 체감과 다른지를 그림으로 따로 정리했습니다.</p><p><a href="implications.html" style="color:inherit"><b>사회적 의미와 함의 보기</b></a></p></section>
 </main>
 <footer class="wrap"><p>한국은행이나 정부의 공식 전망이 아닙니다.</p><p>자료: <a href="https://ecos.bok.or.kr/">한국은행 경제통계시스템(ECOS)</a>. 수출 속보는 <a href="https://www.korea.kr/briefing/pressReleaseList.do">관세청 보도자료(정책브리핑)</a>. 산업활동 지표의 원자료는 국가데이터처(옛 통계청)</p><p>페이지 구성은 <a href="https://lloydknam.github.io/korea-gdpnow/">Korea GDP Now</a>를 참고했습니다.</p>$author</footer>
 <div id="tip" role="status"></div>
