@@ -120,8 +120,8 @@ def income(raw, r):
     return o + (ls or "")
 
 
-def labor_share(raw, r):
-    """노동소득분배율 = 피용자보수 ÷ (피용자보수 + 순영업잉여). 순영업잉여 = 총영업잉여 − 고정자본소모"""
+def labor_share_est(raw, r):
+    """올해 노동소득분배율 추정치. 노동소득분배율 = 피용자보수 ÷ (피용자보수 + 순영업잉여). 순영업잉여 = 총영업잉여 − 고정자본소모"""
     if not has(raw, "ls"):
         return None
     ls, yr = raw["ls"], r["year"]
@@ -143,7 +143,14 @@ def labor_share(raw, r):
     dep_now = dep[yr - 1] * dep[yr - 1] / dep[yr - 2]
     W = ann(w, yr)
     S = ann(L, yr) - W - ann(t, yr) - dep_now
-    est = W / (W + S) * 100
+    return W / (W + S) * 100
+
+
+def labor_share(raw, r):
+    est = labor_share_est(raw, r)
+    if est is None:
+        return None
+    ls, yr = raw["ls"], r["year"]
     h = ls.iloc[-11:]
     lab, val = [*map(int, h.index), yr], [*h, est]
     p = Plot(760, 210, min(val) - 3, max(val) + 2, len(val), "노동소득분배율", pad=(20, 14, 28, 40), grid=4)
