@@ -17,6 +17,7 @@ import pandas as pd
 import config as C
 import extras as X
 import fetch_data
+import implications
 import model
 from charts import Plot, signed
 
@@ -386,6 +387,12 @@ def main():
     out = ROOT / ("demo" if demo else "site") / "index.html"
     out.parent.mkdir(exist_ok=True)
     out.write_text(render(r, hist, demo, raw, state), encoding="utf-8")
+    try:                                            # 함의 페이지가 실패해도 본 화면은 올린다
+        extra = implications.render(raw, r, C.SITE_TITLE, (ROOT / "template.html").read_text(encoding="utf-8"), demo)
+    except Exception as e:
+        extra = implications.FALLBACK
+        print(f"::warning::함의 페이지를 만들지 못했습니다: {e!r}")
+    (out.parent / "implications.html").write_text(extra, encoding="utf-8")
     print(f'{r["target"]} 전기비 {r["qoq"]:+.2f}% (±{r["qband"]:.2f}) · {r["year"]}년 실질 {r["annual_real"]:.2f}% 명목 {r["annual_nom"]:.2f}%')
     b = r["backtest"]
     print(f'1인당 국민소득 {r["gni"]["est"]:,.0f}달러 · 디플레이터 오차: 반도체 분리 {b["d_split"]:.2f}, 총지수 {b["d_all"]:.2f}')
